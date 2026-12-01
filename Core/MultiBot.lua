@@ -1260,6 +1260,36 @@ function MultiBot.GM_DetectFromSystem(msg)
   return false
 end
 
+-- Hide the reply to our own ".account" query from the chat frames. Chat filters only affect what the chat
+-- frames show; the CHAT_MSG_SYSTEM handler still receives the reply and detects the level from it.
+-- Only lines matching the explicit patterns are hidden (not the loose fallbacks), and only for a few seconds
+-- after the query. The window isn't closed on the first match: the filter runs once per chat frame.
+MultiBot._accountQueryUntil = 0
+
+local function _accountReplyFilter(_, _, msg)
+  if type(msg) ~= "string" or GetTime() > MultiBot._accountQueryUntil then
+    return false
+  end
+
+  for _, pat in ipairs(MultiBot._acctlvl_patterns) do
+    if msg:match(pat) then
+      return true
+    end
+  end
+
+  return false
+end
+
+function MultiBot.SendAccountQuery()
+  if not MultiBot._accountFilterInstalled and type(ChatFrame_AddMessageEventFilter) == "function" then
+    ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", _accountReplyFilter)
+    MultiBot._accountFilterInstalled = true
+  end
+
+  MultiBot._accountQueryUntil = GetTime() + 5
+  SendChatMessage(".account", "SAY")
+end
+
 -- end account level detection --
 
 MultiBot:SetPoint("BOTTOMRIGHT", 0, 0)
